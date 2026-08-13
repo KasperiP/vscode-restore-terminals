@@ -2,6 +2,12 @@
 
 Versions up to and including 1.1.9 are from the original [Restore Terminals](https://github.com/EthanSK/restore-terminals-vscode) by Ethan Sarif-Kattan. From 1.2.3 onwards this is the community fork.
 
+## 1.3.0
+
+- Fixed: commands could run out of order, which showed up mainly on a loaded machine. Terminals each started as soon as their own shell integration activated, so one slow shell let later terminals run first. Every shell is now ready before any command is sent, and the configured order decides what runs first.
+- Fixed: a slow command was killed by the next one in its list. VSCode's shell integration interrupts a running command when asked to run another, and the commands were being sent without waiting, so anything that did not finish instantly got cut off. Each command now waits for the one before it.
+- A command that runs for more than a minute is noted in Output > Restore Terminals, along with how many commands are waiting behind it in that terminal. Nothing is interrupted or dropped; a long-running command such as a dev server simply holds up the rest of its own terminal's list, so list it last or give it a terminal of its own.
+
 ## 1.2.7
 
 - Added a terminal-window `location` option. Set it to `"editor"` to open that window and its splits as editor tabs, or `"panel"` for the terminal panel. Leave it unset and VSCode's own `terminal.integrated.defaultLocation` decides, as before.

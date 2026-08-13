@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import * as vscode from 'vscode';
-import { getLogger } from './log.ts';
+import { getLogger, reportError } from './log.ts';
 import type {
   Configuration,
   TerminalConfig,
@@ -16,6 +16,11 @@ import {
 const PROCESS_START_TIMEOUT = 10_000;
 /** Shell integration is optional; never block restoration on it for long. */
 const SHELL_INTEGRATION_TIMEOUT = 5_000;
+/**
+ * When a command has run this long, say so in the log. The commands behind it
+ * are still waiting, which is correct but looks like a hang from the outside.
+ */
+const SLOW_COMMAND_WARNING_DELAY = 60_000;
 
 interface PlannedTerminal {
   config: TerminalConfig;
@@ -109,13 +114,31 @@ export default async function restoreTerminals(configuration: Configuration) {
     created.map(({ terminal }) => waitForProcess(terminal, log)),
   );
 
-  await Promise.all(
-    created.map(async ({ config, terminal }) => {
-      if (!config.commands?.length) return;
-      const shellIntegration = await waitForShellIntegration(terminal);
-      runCommands(config.commands, terminal, config, shellIntegration);
-    }),
+  // Resolving every shell integration before running anything is what keeps the
+  // terminals in configured order. Awaiting them one terminal at a time instead
+  // lets whichever shell activates first run first, so a single slow shell — a
+  // laggy machine, or one that never reports integration at all and waits out
+  // SHELL_INTEGRATION_TIMEOUT — silently reorders the whole restore.
+  const shellIntegrations = await Promise.all(
+    created.map(async ({ config, terminal }) =>
+      usesShellIntegration(config)
+        ? waitForShellIntegration(terminal)
+        : undefined,
+    ),
   );
+
+  // Dispatched in order but deliberately not awaited. Each terminal's commands
+  // wait on the one before it, and a list that ends in a dev server never
+  // finishes — the restore itself is done once the terminals exist. The loop
+  // body runs synchronously as far as the first command of every terminal, so
+  // configured order still decides what is sent first.
+  for (const [index, { config, terminal }] of created.entries()) {
+    void runCommands(terminal, config, shellIntegrations[index], log).catch(
+      (error: unknown) => {
+        reportError(`Restore Terminals could not run commands`, error);
+      },
+    );
+  }
 
   log.info(`Restored ${created.length} terminals`);
 }
@@ -218,23 +241,77 @@ async function waitForShellIntegration(
   });
 }
 
-function runCommands(
-  commands: string[],
+/** Whether this terminal's commands go through executeCommand or sendText. */
+function usesShellIntegration({ commands, shouldRunCommands }: TerminalConfig) {
+  return Boolean(commands?.length) && shouldRunCommands !== false;
+}
+
+async function runCommands(
   terminal: vscode.Terminal,
-  { shouldRunCommands = true }: TerminalConfig,
+  { commands, shouldRunCommands = true }: TerminalConfig,
   shellIntegration: vscode.TerminalShellIntegration | undefined,
+  log: vscode.LogOutputChannel,
 ) {
-  for (const command of commands) {
-    if (shouldRunCommands && shellIntegration) {
-      // Runs the command as a real shell execution the terminal reports on,
-      // instead of typing characters into the buffer and hoping.
-      shellIntegration.executeCommand(command);
-    } else {
+  if (!commands?.length) return;
+
+  for (const [index, command] of commands.entries()) {
+    if (!shouldRunCommands || !shellIntegration) {
+      // sendText only writes to the terminal's input, so the shell reads the
+      // lines in order itself and there is nothing to wait for.
       //add semicolon so all commands can run properly after user presses enter
       terminal.sendText(
         command + (shouldRunCommands ? '' : ';'),
         shouldRunCommands,
       );
+      continue;
     }
+
+    // Runs the command as a real shell execution the terminal reports on,
+    // instead of typing characters into the buffer and hoping. The catch is
+    // that executeCommand sends ^C to interrupt whatever is still running, so
+    // the previous command has to be finished before the next one goes out.
+    const execution = shellIntegration.executeCommand(command);
+    const remaining = commands.length - index - 1;
+    if (!(await waitForExecution(execution, terminal, remaining, log))) return;
   }
+}
+
+/**
+ * Resolves true once the command is done, or false if its terminal is closed
+ * first. There is no timeout: a command that runs for minutes, or forever, is
+ * a normal thing to configure, and the only way to cut the wait short would be
+ * to interrupt it. The commands behind it wait instead of being dropped.
+ */
+function waitForExecution(
+  execution: vscode.TerminalShellExecution,
+  terminal: vscode.Terminal,
+  remaining: number,
+  log: vscode.LogOutputChannel,
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    const subscriptions: vscode.Disposable[] = [];
+    const settle = (finished: boolean) => {
+      clearTimeout(timer);
+      for (const subscription of subscriptions) subscription.dispose();
+      resolve(finished);
+    };
+
+    const timer = setTimeout(() => {
+      if (remaining === 0) return;
+      log.warn(
+        `A command in terminal ${terminal.name} is still running after a minute, so its ${remaining} remaining command(s) are queued behind it: ${execution.commandLine.value}`,
+      );
+    }, SLOW_COMMAND_WARNING_DELAY);
+
+    subscriptions.push(
+      vscode.window.onDidEndTerminalShellExecution((event) => {
+        if (event.execution === execution) settle(true);
+      }),
+      // A closed terminal never reports its execution ending, and there is
+      // nowhere left to send the remaining commands anyway.
+      vscode.window.onDidCloseTerminal((closedTerminal) => {
+        if (closedTerminal === terminal) settle(false);
+      }),
+    );
+  });
 }
