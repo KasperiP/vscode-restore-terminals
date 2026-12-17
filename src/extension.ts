@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import { getConfiguration } from './configuration.ts';
 import { getLogger, reportError } from './log.ts';
 import restoreTerminals from './restoreTerminals.ts';
+import { decideStartupRestore, type StartupWorkspace } from './startup.ts';
 
 /**
  * Restoration is deliberately not awaited by its callers, so every failure has
@@ -44,8 +45,17 @@ export async function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(disposable);
 
-  if (config.runOnStartup) {
+  // The types target VSCode 1.125, which predates isAgentManaged (1.150).
+  const startup = decideStartupRestore(
+    config.runOnStartup,
+    vscode.workspace as StartupWorkspace,
+  );
+  if (startup.restore) {
     restoreTerminalsReportingErrors(config); //run on startup
+  } else if (startup.reason === 'agentManaged') {
+    log.info(
+      'Skipped restoring on startup: this workspace is managed for agent sessions. Run "Restore Terminals" from the command palette to restore here.',
+    );
   }
 }
 

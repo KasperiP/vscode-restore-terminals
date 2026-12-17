@@ -149,11 +149,11 @@ Each split can also override how its shell is launched:
 
 ### Settings
 
-| Setting                                        | Default | What it does                                                                                       |
-| ---------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------- |
-| `restoreTerminals.runOnStartup`                | `true`  | Restore terminals when VSCode opens. Set to `false` to only ever restore from the command palette. |
-| `restoreTerminals.keepExistingTerminalsOpen`   | `false` | Leave already-open terminals alone instead of closing them first.                                  |
-| `restoreTerminals.artificialDelayMilliseconds` | unset   | A fixed pause between every step. See below; you should not normally need it.                      |
+| Setting                                        | Default | What it does                                                                                                                                                    |
+| ---------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `restoreTerminals.runOnStartup`                | `true`  | Restore terminals when VSCode opens. Set to `false` to only ever restore from the command palette. Never runs in a workspace VSCode manages for agent sessions. |
+| `restoreTerminals.keepExistingTerminalsOpen`   | `false` | Leave already-open terminals alone instead of closing them first.                                                                                               |
+| `restoreTerminals.artificialDelayMilliseconds` | unset   | A fixed pause between every step. See below; you should not normally need it.                                                                                   |
 
 You can restore at any time by running **Restore Terminals** from the command palette.
 

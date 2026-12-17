@@ -68,7 +68,7 @@
         "restoreTerminals.runOnStartup": {
           "type": "boolean",
           "default": true,
-          "description": "Whether or not to restore the terminals when VSCode starts up."
+          "description": "Whether or not to restore the terminals when VSCode starts up. Skipped in a workspace VSCode manages for agent sessions, where the Restore Terminals command still works."
         },
         "restoreTerminals.keepExistingTerminalsOpen": {
           "type": "boolean",
