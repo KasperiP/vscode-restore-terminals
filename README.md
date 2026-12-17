@@ -1,4 +1,4 @@
-<img src="./.github/restore-terminals.png" alt="Restore Terminals GitHub-repository banner">
+<img src="./.github/restore-terminals.png" alt="Restore Terminals: your terminal layout and startup commands, back every time you open a workspace">
 
 <div align="center">
 
