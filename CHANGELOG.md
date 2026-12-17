@@ -2,6 +2,10 @@
 
 Versions up to and including 1.1.9 are from the original [Restore Terminals](https://github.com/EthanSK/restore-terminals-vscode) by Ethan Sarif-Kattan. From 1.2.3 onwards this is the community fork.
 
+## 1.3.2
+
+- A new icon and Marketplace header, no functional changes: the icon is now a terminal prompt inside a restore arrow on a blue tile, redrawn to stay clear at small sizes, and the gallery header colour matches the new README banner.
+
 ## 1.3.1
 
 - Terminals are no longer restored on startup in a workspace that VSCode manages for agent sessions, rather than one you opened yourself. Its folders follow the active agent session, so restoring there opened your layout and started your commands in a window you never asked for, with working directories that could change when you switched sessions. The Restore Terminals command still works there, and Output > Restore Terminals notes when startup was skipped. Nothing changes on VSCode versions before 1.150, which cannot tell the two kinds of workspace apart.
