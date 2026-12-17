@@ -51,7 +51,7 @@ jobs:
       - name: Publish extension
         run: |
           set -euo pipefail
-          npx --yes @vscode/vsce@3.9.2 publish \
+          npx --yes @vscode/vsce@4.1.1 publish \
             -i ./*.vsix \
             ${{ github.event.release.prerelease && '--pre-release' || '' }}
         env:
