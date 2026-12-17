@@ -2,6 +2,10 @@
 
 Versions up to and including 1.1.9 are from the original [Restore Terminals](https://github.com/EthanSK/restore-terminals-vscode) by Ethan Sarif-Kattan. From 1.2.3 onwards this is the community fork.
 
+## 1.3.1
+
+- Terminals are no longer restored on startup in a workspace that VSCode manages for agent sessions, rather than one you opened yourself. Its folders follow the active agent session, so restoring there opened your layout and started your commands in a window you never asked for, with working directories that could change when you switched sessions. The Restore Terminals command still works there, and Output > Restore Terminals notes when startup was skipped. Nothing changes on VSCode versions before 1.150, which cannot tell the two kinds of workspace apart.
+
 ## 1.3.0
 
 - Fixed: commands could run out of order, which showed up mainly on a loaded machine. Terminals each started as soon as their own shell integration activated, so one slow shell let later terminals run first. Every shell is now ready before any command is sent, and the configured order decides what runs first.
